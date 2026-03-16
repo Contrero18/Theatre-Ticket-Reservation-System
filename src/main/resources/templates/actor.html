@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Actor</title>
+
+    <link rel="stylesheet" th:href="@{/css/actor.css(v=${#dates.createNow().time})}" href="/css/actor.css?v=1">
+</head>
+
+<body>
+<!-- navbar -->
+<header class="topbar">
+    <div class="topbar-inner">
+        <a class="logo" th:href="@{/}" href="/">Theatre</a>
+
+        <div class="top-actions">
+            <a class="btn-link" th:if="${loggedIn == false}" th:href="@{/login}" href="/login">Login</a>
+
+            <div class="profile" th:if="${loggedIn == true}">
+                <button type="button" class="avatar-btn" id="avatarBtn" aria-label="Profile menu">
+                    <span class="avatar-circle"
+                          th:text="${accountName != null and #strings.length(accountName) > 0 ? #strings.substring(accountName,0,1) : 'A'}">A</span>
+                </button>
+
+                <div class="profile-menu" id="profileMenu">
+                    <p class="pm-name" th:text="${accountName}">Actor Name</p>
+                    <p class="pm-role" th:text="${accountType}">ACTOR</p>
+
+                    <a class="pm-link" th:href="@{/actor}" href="/actor">My plays</a>
+
+                    <div class="pm-divider"></div>
+
+                    <form method="post" th:action="@{/logout}" action="/logout">
+                        <button class="pm-btn" type="submit">Logout</button>
+                    </form>
+
+                    <form method="post"
+                          th:if="${accountType != 'ADMIN'}"
+                          th:action="@{/account/delete}"
+                          action="/account/delete"
+                          onsubmit="return confirmDeleteAccount();">
+                        <button class="pm-btn pm-btn--danger" type="submit">Delete account</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</header>
+
+<main class="container">
+    <!-- page header -->
+    <section class="hero">
+        <h1 class="hero-title">My Plays</h1>
+        <p class="hero-subtitle">Plays you are scheduled to perform in.</p>
+    </section>
+
+    <div class="notice" th:if="${error}" th:text="${error}"></div>
+    <div class="success" th:if="${info}" th:text="${info}"></div>
+
+    <!-- plays -->
+    <div class="empty" th:if="${actorPlays == null or #lists.isEmpty(actorPlays)}">
+        No plays assigned yet.
+    </div>
+
+    <section class="card actor-table-card" th:if="${actorPlays != null and !#lists.isEmpty(actorPlays)}">
+        <table class="actor-table">
+            <thead>
+            <tr>
+                <th>Play</th>
+                <th>Start</th>
+                <th>Duration</th>
+                <th>Hall</th>
+                <th>Status</th>
+                <th>Age</th>
+            </tr>
+            </thead>
+
+            <tbody>
+            <tr th:each="p : ${actorPlays}">
+                <td th:text="${p.title}">Hamlet</td>
+                <td th:text="${p.start}">2026-02-05 19:00:00</td>
+                <td><span th:text="${p.durationMin}">120</span> min</td>
+                <td th:text="${p.IDhall}">1</td>
+                <td th:text="${p.status}">SCHEDULED</td>
+                <td th:text="${p.ageRating}">16+</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+
+<script>
+    // profile dropdown
+    document.addEventListener("DOMContentLoaded", () => {
+        const avatarBtn = document.getElementById("avatarBtn");
+        const profileMenu = document.getElementById("profileMenu");
+
+        if (avatarBtn && profileMenu) {
+            avatarBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                profileMenu.classList.toggle("open");
+            });
+            document.addEventListener("click", () => profileMenu.classList.remove("open"));
+        }
+    });
+
+    function confirmDeleteAccount() {
+        return confirm("Are you sure you want to delete your account? This cannot be undone.");
+    }
+</script>
+</body>
+</html>

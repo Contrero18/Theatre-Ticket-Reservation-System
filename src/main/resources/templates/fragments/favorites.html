@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<div th:fragment="list">
+
+    <div class="empty" th:if="${favPlays == null or #lists.isEmpty(favPlays)}">
+        No favorites yet. Click ♡ on a play.
+    </div>
+
+    <div th:if="${favPlays != null and !#lists.isEmpty(favPlays)}">
+        <div class="fav-row" th:each="p : ${favPlays}">
+            <div class="fav-title" th:text="${p.title}">Hamlet</div>
+            <div class="fav-sub">
+                <span th:text="${p.start}">2026-02-05 19:00:00</span>
+                <span class="fav-dot">•</span>
+                <span th:text="${p.status}">SCHEDULED</span>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+</body>
+</html>

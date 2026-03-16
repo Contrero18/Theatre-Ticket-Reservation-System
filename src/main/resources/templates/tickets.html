@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Tickets</title>
+
+    <link rel="stylesheet"
+          th:href="@{/css/tickets.css(v=${#dates.createNow().time})}"
+          href="/css/tickets.css?v=1">
+</head>
+
+<body>
+<header class="topbar">
+    <div class="topbar-inner">
+        <a class="logo" th:href="@{/}" href="/">Theatre</a>
+
+        <div class="top-actions">
+            <a class="btn-link"
+               th:if="${loggedIn != true}"
+               th:href="@{/login}" href="/login">Login</a>
+
+            <div class="profile" th:if="${loggedIn == true}">
+                <button type="button" class="avatar-btn" id="avatarBtn" aria-label="Profile menu">
+                    <span class="avatar-circle" th:text="${#strings.substring(accountName,0,1)}">A</span>
+                </button>
+
+                <div class="profile-menu" id="profileMenu">
+                    <p class="pm-name" th:text="${accountName}">Ana Pop</p>
+                    <p class="pm-role" th:text="${accountType}">CUSTOMER</p>
+
+                    <a class="pm-link" th:href="@{/my-tickets}" href="/my-tickets">Tickets</a>
+
+                    <div class="pm-divider"></div>
+
+                    <form method="post" th:action="@{/logout}" action="/logout">
+                        <button class="pm-btn" type="submit">Logout</button>
+                    </form>
+
+                    <form method="post"
+                          th:if="${accountType != 'ADMIN'}"
+                          th:action="@{/account/delete}"
+                          action="/account/delete"
+                          onsubmit="return confirmDeleteAccount();">
+                        <button class="pm-btn pm-btn--danger" type="submit">Delete account</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</header>
+
+<main class="container">
+    <h1 class="hero-title" th:text="${playTitle}">Play title</h1>
+    <p class="hero-sub">Choose seats (multiple) and then buy them together.</p>
+
+    <div class="panel">
+        <div class="meta">
+            <div class="meta-row">
+                <span class="meta-label">Start</span>
+                <span class="meta-value" th:text="${playStart}">2026-02-05 19:00</span>
+            </div>
+            <div class="meta-row">
+                <span class="meta-label">Duration</span>
+                <span class="meta-value"><span th:text="${durationMin}">120</span> min</span>
+            </div>
+            <div class="meta-row">
+                <span class="meta-label">Hall</span>
+                <span class="meta-value" th:text="${hallId}">1</span>
+            </div>
+            <div class="meta-row">
+                <span class="meta-label">Status</span>
+                <span class="meta-value" th:text="${status}">SCHEDULED</span>
+            </div>
+
+            <div class="meta-row" th:if="${hallRows != null and hallCols != null}">
+                <span class="meta-label">Layout</span>
+                <span class="meta-value">
+                    <span th:text="${hallRows}">10</span> rows × <span th:text="${hallCols}">12</span> cols
+                </span>
+            </div>
+        </div>
+
+        <div class="seat-legend">
+            <div class="legend-item"><span class="dot free"></span> Free</div>
+            <div class="legend-item"><span class="dot busy"></span> Occupied</div>
+            <div class="legend-item"><span class="dot sel"></span> Selected</div>
+        </div>
+
+        <div class="notice" th:if="${error}" th:text="${error}"></div>
+        <div class="success" th:if="${info}" th:text="${info}"></div>
+
+        <div class="actions-row">
+            <button class="choose-btn" type="button" id="openSeatModalBtn">Choose seats</button>
+
+            <div class="selected-text">
+                Selected: <span id="selectedSeatsLabel">None</span>
+            </div>
+
+            <form method="post" th:action="@{/tickets/buy}" action="/tickets/buy" class="buy-form">
+                <input type="hidden" name="playId" th:value="${playId}">
+                <input type="hidden" name="seatIds" id="seatIdsInput" value="">
+                <button class="buy-btn" id="buyBtn" type="submit" disabled>Buy</button>
+            </form>
+        </div>
+    </div>
+</main>
+
+<div class="modal-overlay" id="seatModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-head">
+            <div>
+                <h2 class="modal-title" id="modalTitle">Choose seats</h2>
+                <p class="modal-sub">Click free seats to select multiple. Then press "Confirm".</p>
+            </div>
+            <button class="modal-close" type="button" id="closeSeatModalBtn" aria-label="Close">✕</button>
+        </div>
+
+        <div class="stage">STAGE</div>
+
+        <div class="seats-grid" id="seatsGrid"
+             th:style="${hallCols != null} ? ('--cols:' + ${hallCols} + ';') : ''">
+
+            <button
+                    th:each="s : ${seats}"
+                    type="button"
+                    class="seat-btn"
+                    th:classappend="${s.free} ? ' free' : ' busy'"
+                    th:attr="data-seat-id=${s.seatId},
+                             data-free=${s.free},
+                             data-seat-number=${s.seatNumber},
+                             data-row=${(hallCols != null) ? ((s.seatNumber-1) / hallCols + 1) : 1},
+                             data-col=${(hallCols != null) ? ((s.seatNumber-1) % hallCols + 1) : s.seatNumber}"
+                    th:text="${s.seatNumber}">
+                1
+            </button>
+
+        </div>
+
+        <div class="modal-foot">
+            <div class="modal-selected">
+                Selected: <span id="modalSelectedCount">0</span>
+            </div>
+
+            <div class="modal-buttons">
+                <button type="button" class="secondary-btn" id="clearSelectionBtn">Clear</button>
+                <button type="button" class="primary-btn" id="confirmSelectionBtn">Confirm</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // profile dropdown
+    document.addEventListener("DOMContentLoaded", () => {
+        const avatarBtn = document.getElementById("avatarBtn");
+        const profileMenu = document.getElementById("profileMenu");
+
+        if (avatarBtn && profileMenu) {
+            avatarBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                profileMenu.classList.toggle("open");
+            });
+            document.addEventListener("click", () => profileMenu.classList.remove("open"));
+        }
+
+        // modal open/close
+        const modal = document.getElementById("seatModal");
+        const openBtn = document.getElementById("openSeatModalBtn");
+        const closeBtn = document.getElementById("closeSeatModalBtn");
+        const confirmBtn = document.getElementById("confirmSelectionBtn");
+        const clearBtn = document.getElementById("clearSelectionBtn");
+        const grid = document.getElementById("seatsGrid");
+
+        const seatIdsInput = document.getElementById("seatIdsInput");
+        const buyBtn = document.getElementById("buyBtn");
+
+        const selectedSeatsLabel = document.getElementById("selectedSeatsLabel");
+        const modalSelectedCount = document.getElementById("modalSelectedCount");
+
+        if (!modal || !openBtn || !closeBtn || !confirmBtn || !clearBtn || !grid) return;
+
+        const selected = new Set();
+        const selectedNumbers = new Map();
+
+        function openModal() {
+            modal.classList.add("open");
+            modal.setAttribute("aria-hidden", "false");
+        }
+
+        function closeModal() {
+            modal.classList.remove("open");
+            modal.setAttribute("aria-hidden", "true");
+        }
+
+        function updateCount() {
+            modalSelectedCount.textContent = String(selected.size);
+        }
+
+        function clearSelection() {
+            selected.clear();
+            selectedNumbers.clear();
+            grid.querySelectorAll(".seat-btn.selected").forEach(b => b.classList.remove("selected"));
+            updateCount();
+        }
+
+        openBtn.addEventListener("click", openModal);
+        closeBtn.addEventListener("click", closeModal);
+
+        modal.addEventListener("click", (e) => {
+            if (e.target === modal) closeModal();
+        });
+
+        // seat selection
+        clearBtn.addEventListener("click", clearSelection);
+
+        grid.addEventListener("click", (e) => {
+            const btn = e.target.closest("button.seat-btn");
+            if (!btn) return;
+
+            const freeAttr = (btn.getAttribute("data-free") || "").toLowerCase();
+            const isFree = freeAttr === "true";
+            if (!isFree) return;
+
+            const seatId = btn.getAttribute("data-seat-id");
+            const seatNumber = btn.getAttribute("data-seat-number") || btn.textContent.trim();
+
+            if (selected.has(seatId)) {
+                selected.delete(seatId);
+                selectedNumbers.delete(seatId);
+                btn.classList.remove("selected");
+            } else {
+                selected.add(seatId);
+                selectedNumbers.set(seatId, seatNumber);
+                btn.classList.add("selected");
+            }
+
+            updateCount();
+        });
+
+        // confirm selection -> fill hidden input and enable buy
+        confirmBtn.addEventListener("click", () => {
+            if (selected.size === 0) {
+                seatIdsInput.value = "";
+                selectedSeatsLabel.textContent = "None";
+                buyBtn.disabled = true;
+                closeModal();
+                return;
+            }
+
+            const ids = Array.from(selected);
+            seatIdsInput.value = ids.join(",");
+
+            const nums = Array.from(selectedNumbers.values())
+                .map(n => parseInt(n, 10))
+                .filter(n => !Number.isNaN(n))
+                .sort((a, b) => a - b);
+
+            selectedSeatsLabel.textContent = nums.length ? nums.join(", ") : (ids.length + " seats");
+            buyBtn.disabled = false;
+
+            closeModal();
+        });
+
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape" && modal.classList.contains("open")) closeModal();
+        });
+    });
+
+    // simple confirm for account delete
+    function confirmDeleteAccount() {
+        return confirm("Are you sure you want to delete your account? This cannot be undone.");
+    }
+</script>
+
+</body>
+</html>

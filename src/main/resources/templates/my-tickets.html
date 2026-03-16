@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>My Tickets</title>
+
+    <link rel="stylesheet" th:href="@{/css/style.css(v=${#dates.createNow().time})}" href="/css/style.css?v=1">
+</head>
+<body>
+
+<header class="topbar">
+    <div class="topbar-inner">
+        <!-- navbar -->
+        <a class="logo" th:href="@{/}" href="/">Theatre</a>
+
+        <div class="top-actions">
+            <a class="btn-link" th:if="${loggedIn != true}" th:href="@{/login}" href="/login">Login</a>
+
+            <div class="profile" th:if="${loggedIn == true}">
+                <button type="button" class="avatar-btn" id="avatarBtn" aria-label="Profile menu">
+                    <span class="avatar-circle" th:text="${#strings.substring(accountName,0,1)}">A</span>
+                </button>
+                <div class="profile-menu" id="profileMenu">
+                    <p class="pm-name" th:text="${accountName}">Ana Pop</p>
+                    <p class="pm-role" th:text="${accountType}">CUSTOMER</p>
+
+                    <a class="pm-link" th:href="@{/my-tickets}" href="/my-tickets">Tickets</a>
+
+                    <div class="pm-divider"></div>
+                    <form method="post" th:action="@{/logout}" action="/logout">
+                        <button class="pm-btn" type="submit">Logout</button>
+                    </form>
+                    <form method="post"
+                          th:if="${accountType != 'ADMIN'}"
+                          th:action="@{/account/delete}"
+                          action="/account/delete"
+                          onsubmit="return openDeleteAccountModal(event);">
+                        <button class="pm-btn pm-btn--danger" type="submit">Delete account</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</header>
+
+<main class="container">
+    <section class="hero">
+        <h1 class="hero-title">My Tickets</h1>
+        <p class="hero-subtitle">All tickets purchased/reserved on this account.</p>
+    </section>
+
+    <div class="empty" th:if="${error}" th:text="${error}"></div>
+    <div class="success" th:if="${info}" th:text="${info}"></div>
+
+    <div class="empty" th:if="${tickets == null or #lists.isEmpty(tickets)}">
+        No tickets yet.
+    </div>
+
+    <!-- tickets table -->
+    <section class="card"
+             th:if="${tickets != null and !#lists.isEmpty(tickets)}"
+             style="padding:14px;">
+        <table style="width:100%; border-collapse:collapse;">
+            <thead>
+            <tr style="text-align:left; color: var(--muted);">
+                <th style="padding:10px;">Ticket</th>
+                <th style="padding:10px;">Play</th>
+                <th style="padding:10px;">Start</th>
+                <th style="padding:10px;">Seat</th>
+                <th style="padding:10px;">Status</th>
+                <th style="padding:10px;">Discount</th>
+                <th style="padding:10px;">Action</th>
+            </tr>
+            </thead>
+
+            <tbody>
+
+            <tr th:each="t : ${tickets}"
+                th:style="${(t.status == 'CANCELED' || t.status == 'CANCELLED') ? 'border-top:1px solid rgba(255,255,255,0.08); opacity:0.65;' : 'border-top:1px solid rgba(255,255,255,0.08);'}">
+
+                <td style="padding:10px;" th:text="${t.IDticket}">17</td>
+                <td style="padding:10px;" th:text="${t.playTitle}">Hamlet</td>
+                <td style="padding:10px;" th:text="${t.playStart}">2026-02-05 19:00:00</td>
+                <td style="padding:10px;" th:text="${t.seatNumber}">92</td>
+                <td style="padding:10px;" th:text="${t.status}">PAID</td>
+                <td style="padding:10px;" th:text="${t.discount} + '%'">0%</td>
+
+                <td style="padding:10px;">
+                    <!-- cancel action -->
+                    <form method="post"
+                          th:action="@{/my-tickets/cancel}"
+                          action="/my-tickets/cancel"
+                          class="cancel-form">
+                        <input type="hidden" name="ticketId" th:value="${t.IDticket}">
+                        <button type="button"
+                                class="cancel-btn"
+                                th:disabled="${t.status == 'CANCELED' || t.status == 'CANCELLED'}"
+                                th:attr="data-ticket-id=${t.IDticket},
+                                         data-play-title=${t.playTitle},
+                                         data-play-start=${t.playStart},
+                                         data-seat=${t.seatNumber}"
+                                onclick="openCancelModal(this)">
+                            Cancel
+                        </button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+
+<!-- cancel ticket modal -->
+<div class="modal-overlay" id="cancelModal" aria-hidden="true">
+    <div class="modal modal--sm" role="dialog" aria-modal="true" aria-labelledby="cancelTitle">
+        <div class="modal-head">
+            <div>
+                <h2 class="modal-title" id="cancelTitle">Cancel ticket</h2>
+                <p class="modal-sub">This will cancel your ticket.</p>
+            </div>
+            <button class="modal-close" type="button" onclick="closeCancelModal()" aria-label="Close">✕</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="confirm-box">
+                <p class="confirm-line"><span class="muted">Play:</span> <span id="cmPlay">—</span></p>
+                <p class="confirm-line"><span class="muted">Start:</span> <span id="cmStart">—</span></p>
+                <p class="confirm-line"><span class="muted">Seat:</span> <span id="cmSeat">—</span></p>
+            </div>
+        </div>
+
+        <div class="modal-foot">
+            <button type="button" class="secondary-btn" onclick="closeCancelModal()">Back</button>
+            <button type="button" class="primary-btn danger" id="cmConfirmBtn">Confirm cancel</button>
+        </div>
+    </div>
+</div>
+
+<!-- delete account modal -->
+<div class="modal-overlay" id="deleteAccountModal" aria-hidden="true" th:if="${accountType != 'ADMIN'}">
+    <div class="modal modal--sm" role="dialog" aria-modal="true" aria-labelledby="daTitle">
+        <div class="modal-head">
+            <div>
+                <h2 class="modal-title" id="daTitle">Delete account</h2>
+                <p class="modal-sub">This cannot be undone.</p>
+            </div>
+            <button class="modal-close" type="button" onclick="closeDeleteAccountModal()" aria-label="Close">✕</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="confirm-box">
+                <p class="confirm-line">Are you sure you want to delete your account?</p>
+            </div>
+        </div>
+
+        <div class="modal-foot">
+            <button type="button" class="secondary-btn" onclick="closeDeleteAccountModal()">Back</button>
+            <button type="button" class="primary-btn danger" id="daConfirmBtn">Confirm delete</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // profile dropdown open/close
+    document.addEventListener("DOMContentLoaded", () => {
+        const avatarBtn = document.getElementById("avatarBtn");
+        const profileMenu = document.getElementById("profileMenu");
+        if (avatarBtn && profileMenu) {
+            avatarBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                profileMenu.classList.toggle("open");
+            });
+            document.addEventListener("click", () => profileMenu.classList.remove("open"));
+        }
+
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") {
+                closeCancelModal();
+                closeDeleteAccountModal();
+            }
+        });
+    });
+
+    // cancel modal logic
+    let cancelFormToSubmit = null;
+
+    function openCancelModal(btn) {
+        const overlay = document.getElementById("cancelModal");
+        if (!overlay) return;
+
+        cancelFormToSubmit = btn.closest("form");
+
+        document.getElementById("cmPlay").textContent  = btn.getAttribute("data-play-title") || "—";
+        document.getElementById("cmStart").textContent = btn.getAttribute("data-play-start") || "—";
+        document.getElementById("cmSeat").textContent  = btn.getAttribute("data-seat") || "—";
+
+        overlay.classList.add("open");
+        overlay.setAttribute("aria-hidden", "false");
+
+        overlay.addEventListener("click", onCancelOverlayClick);
+    }
+
+    function onCancelOverlayClick(e) {
+        const overlay = document.getElementById("cancelModal");
+        if (e.target === overlay) closeCancelModal();
+    }
+
+    function closeCancelModal() {
+        const overlay = document.getElementById("cancelModal");
+        if (!overlay) return;
+
+        overlay.classList.remove("open");
+        overlay.setAttribute("aria-hidden", "true");
+        overlay.removeEventListener("click", onCancelOverlayClick);
+        cancelFormToSubmit = null;
+    }
+
+    // submit cancel form after confirm
+    document.getElementById("cmConfirmBtn")?.addEventListener("click", () => {
+        if (cancelFormToSubmit) cancelFormToSubmit.submit();
+    });
+
+    // delete account modal logic
+    let deleteFormToSubmit = null;
+
+    function openDeleteAccountModal(e) {
+        e.preventDefault();
+
+        const overlay = document.getElementById("deleteAccountModal");
+        if (!overlay) return false;
+
+        deleteFormToSubmit = e.target;
+
+        overlay.classList.add("open");
+        overlay.setAttribute("aria-hidden", "false");
+        overlay.addEventListener("click", onDeleteOverlayClick);
+        return false;
+    }
+
+    function onDeleteOverlayClick(e) {
+        const overlay = document.getElementById("deleteAccountModal");
+        if (e.target === overlay) closeDeleteAccountModal();
+    }
+
+    function closeDeleteAccountModal() {
+        const overlay = document.getElementById("deleteAccountModal");
+        if (!overlay) return;
+
+        overlay.classList.remove("open");
+        overlay.setAttribute("aria-hidden", "true");
+        overlay.removeEventListener("click", onDeleteOverlayClick);
+        deleteFormToSubmit = null;
+    }
+
+    // Submit delete form after confirm
+    document.getElementById("daConfirmBtn")?.addEventListener("click", () => {
+        if (deleteFormToSubmit) deleteFormToSubmit.submit();
+    });
+</script>
+
+</body>
+</html>

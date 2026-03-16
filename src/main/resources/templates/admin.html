@@ -1,0 +1,1520 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Admin Dashboard</title>
+    <link rel="stylesheet" th:href="@{/css/admin.css}">
+</head>
+
+<body th:attr="
+  data-ticket-page=${ticketPage},
+  data-hall-page=${hallPage},
+  data-play-page=${playPage},
+  data-customer-page=${customerPage},
+  data-actor-page=${actorPage},
+  data-admin-page=${adminPage},
+
+  data-ticket-total=${ticketTotalPages},
+  data-hall-total=${hallTotalPages},
+  data-play-total=${playTotalPages},
+  data-customer-total=${customerTotalPages},
+  data-actor-total=${actorTotalPages},
+  data-admin-total=${adminTotalPages}
+">
+
+<header class="topbar">
+    <div class="topbar-inner">
+        <a class="logo" th:href="@{/admin}">Theatre — Admin</a>
+
+        <div class="top-actions">
+            <div class="profile" th:if="${loggedIn}">
+                <button class="avatar-btn" type="button" id="avatarBtn" aria-label="profile" aria-haspopup="true" aria-expanded="false">
+                    <span class="avatar-circle" th:text="${#strings.substring(accountName,0,1)}">A</span>
+                </button>
+
+                <div class="profile-menu" id="profileMenu" role="menu" aria-label="Profile menu">
+                    <p class="pm-name" th:text="${accountName}">Admin</p>
+                    <p class="pm-role" th:text="${accountType}">ADMIN</p>
+
+                    <a class="pm-link" th:href="@{/admin}" role="menuitem">Admin dashboard</a>
+
+                    <div class="pm-divider"></div>
+
+                    <form th:action="@{/logout}" method="post">
+                        <button class="pm-btn pm-btn--danger" type="submit">Logout</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</header>
+
+<main class="container">
+
+    <section class="hero">
+        <h1 class="hero-title">Admin dashboard</h1>
+        <p class="hero-subtitle">Create halls/plays, assign actors, manage tickets, and browse users.</p>
+
+        <div th:if="${error}" class="alert error" th:text="${error}">Error</div>
+        <div th:if="${info}" class="alert info" th:text="${info}">Info</div>
+    </section>
+
+    <div class="admin-accordion">
+
+        <!-- create hall form -->
+        <details class="panel" open>
+            <summary class="panel-summary">
+                <span>Create hall</span>
+                <span class="chip">Required</span>
+            </summary>
+
+            <div class="panel-body">
+                <form th:action="@{/admin/halls/create}" method="post" class="form-grid">
+                    <div class="field">
+                        <label>Rows</label>
+                        <input type="number" id="rows" name="rows" min="1" required>
+                    </div>
+                    <div class="field">
+                        <label>Columns</label>
+                        <input type="number" id="cols" name="cols" min="1" required>
+                    </div>
+                    <div class="field">
+                        <label>Capacity</label>
+                        <input type="number" id="capacity" name="capacity" readonly required class="auto-field">
+                    </div>
+
+                    <div class="actions">
+                        <button class="btn primary" type="submit">Create hall</button>
+                    </div>
+                </form>
+            </div>
+        </details>
+
+        <!-- create play form -->
+        <details class="panel">
+            <summary class="panel-summary">
+                <span>Create play</span>
+                <span class="chip">Auto SCHEDULED</span>
+            </summary>
+
+            <div class="panel-body">
+                <form th:action="@{/admin/plays/create}" method="post" class="form-grid">
+                    <div class="field span2">
+                        <label>Title</label>
+                        <input type="text" name="title" required>
+                    </div>
+
+                    <div class="field span2">
+                        <label>Start (YYYY-MM-DD HH:MM:SS)</label>
+                        <input type="text" name="start" placeholder="2026-02-05 19:00:00" required>
+                    </div>
+
+                    <div class="field">
+                        <label>Duration (min)</label>
+                        <input type="number" name="durationMin" min="1" required>
+                    </div>
+
+                    <div class="field">
+                        <label>Age rating</label>
+                        <input type="text" name="ageRating" placeholder="16+" required>
+                    </div>
+
+                    <div class="field span2">
+                        <label>Hall</label>
+                        <select name="hallId" required>
+                            <option value="" disabled selected>Select hall</option>
+                            <option th:each="h : ${allHalls}"
+                                    th:value="${h.IDhall}"
+                                    th:text="${'#' + h.IDhall + ' — cap ' + h.capacity + ' (' + h.rows + 'x' + h.cols + ')'}"></option>
+                        </select>
+                    </div>
+
+                    <div class="actions">
+                        <button class="btn primary" type="submit">Create play</button>
+                    </div>
+                </form>
+            </div>
+        </details>
+
+        <!-- assign actors -->
+        <details class="panel">
+            <summary class="panel-summary">
+                <span>Assign actors</span>
+                <span class="chip">Multi-select friendly</span>
+            </summary>
+
+            <div class="panel-body">
+                <form th:action="@{/admin/assign-actors}" method="post" class="assign-grid">
+                    <div class="field span2">
+                        <label>Play</label>
+                        <select name="playId" required>
+                            <option value="" disabled selected>Select play</option>
+                            <option th:each="p : ${allPlaysForAssign}"
+                                    th:value="${p.IDplays}"
+                                    th:text="${'#' + p.IDplays + ' — ' + p.title + ' — ' + p.start}"></option>
+                        </select>
+                    </div>
+
+                    <div class="field span2">
+                        <label>Actors (click to select multiple)</label>
+
+                        <div class="multi-box" id="actorMulti">
+                            <button type="button" class="multi-trigger" id="actorTrigger">
+                                <span id="actorTriggerText">Select actors…</span>
+                                <span class="caret">▾</span>
+                            </button>
+
+                            <div class="multi-panel" id="actorPanel">
+                                <div class="multi-search">
+                                    <input type="text" id="actorSearch" placeholder="Search actor…">
+                                </div>
+
+                                <div class="multi-list" id="actorList">
+                                    <label class="multi-item" th:each="a : ${allActors}">
+                                        <input type="checkbox" name="actorIds" th:value="${a.IDperson}">
+                                        <span th:text="${a.fullName + ' — ' + a.email}">Actor</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="multi-pills" id="actorPills"></div>
+                        </div>
+                    </div>
+
+                    <div class="actions">
+                        <button class="btn primary" type="submit">Assign actors</button>
+                    </div>
+                </form>
+            </div>
+        </details>
+
+        <!-- create accounts -->
+        <details class="panel">
+            <summary class="panel-summary">
+                <span>Create accounts</span>
+                <span class="chip">ADMIN / ACTOR / CUSTOMER</span>
+            </summary>
+
+            <div class="panel-body">
+                <form th:action="@{/admin/accounts/create}" method="post" class="form-grid" id="createAccountForm">
+                    <div class="field">
+                        <label>Account type</label>
+                        <select name="accountType" id="accType" required>
+                            <option value="" disabled selected>Select type</option>
+                            <option value="CUSTOMER">CUSTOMER</option>
+                            <option value="ACTOR">ACTOR</option>
+                            <option value="ADMIN">ADMIN</option>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label>First name</label>
+                        <input type="text" name="firstName" id="fn" required>
+                    </div>
+
+                    <div class="field">
+                        <label>Last name</label>
+                        <input type="text" name="lastName" id="ln" required>
+                    </div>
+
+                    <div class="field">
+                        <label>Password</label>
+                        <input type="text" name="password" required>
+                    </div>
+
+                    <div class="field span2">
+                        <label>Phone</label>
+                        <input type="text" name="phone" placeholder="+40-700-..." required>
+                    </div>
+
+                    <div class="field span2" id="customerEmailField" style="display:none;">
+                        <label>Email (CUSTOMER)</label>
+                        <input type="email" name="email" id="custEmail">
+                    </div>
+
+                    <div class="field span2" id="autoEmailPreview" style="display:none;">
+                        <label>Email (auto generated)</label>
+                        <input type="text" id="autoEmailText" readonly>
+                    </div>
+
+                    <div class="field" id="hireDateField" style="display:none;">
+                        <label>Hire date (ACTOR)</label>
+                        <input type="date" name="hireDate" id="hireDate">
+                    </div>
+
+                    <div class="field" id="feeField" style="display:none;">
+                        <label>Fee per performance (ACTOR)</label>
+                        <input type="number" name="feePerPerformance" step="0.01" min="0" id="fee">
+                    </div>
+
+                    <div class="actions">
+                        <button class="btn primary" type="submit">Create account</button>
+                    </div>
+                </form>
+
+                <p class="muted tiny">
+                    ACTOR emails become <b>firstname.lastname@theatre.com</b> (auto).<br>
+                    ADMIN emails become <b>firstname.lastname@admin.theatre.com</b> (auto).
+                </p>
+            </div>
+        </details>
+
+        <!-- tickets panel -->
+        <details class="panel">
+            <summary class="panel-summary">
+                <span>Tickets</span>
+                <span class="chip" th:text="${'Page ' + (ticketPage + 1) + ' / ' + ticketTotalPages}">Page</span>
+            </summary>
+
+            <div class="panel-body">
+
+                <!-- ticket create form -->
+                <form th:action="@{/admin/tickets/create}" method="post" class="form-grid" id="adminTicketForm">
+
+                    <div class="field span2">
+                        <label>Customer email</label>
+                        <input type="email" name="customerEmail" required>
+                    </div>
+
+                    <div class="field span2">
+                        <label>Play</label>
+
+                        <select name="playId" id="adminPlaySelect" required>
+                            <option value="" disabled selected>Select play</option>
+                            <option th:each="p : ${allPlaysForAssign}"
+                                    th:value="${p.IDplays}"
+                                    th:text="${'#' + p.IDplays + ' — ' + p.title + ' — ' + p.start}">
+                            </option>
+                        </select>
+
+                        <div class="helper-line">
+                            <span class="muted">Hall capacity:</span>
+                            <b id="adminHallCapText">—</b>
+                            <span class="muted" id="adminHallCapHint"></span>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label>Discount (%)</label>
+                        <input type="number" name="discount" min="0" max="100" value="0" required>
+                    </div>
+
+                    <input type="hidden" name="seatIds" id="adminSeatIdsInput" value="">
+
+                    <div class="field span2">
+                        <label>Seats</label>
+                        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                            <button class="btn" type="button" id="adminChooseSeatsBtn" disabled aria-disabled="true">
+                                Choose seats
+                            </button>
+                            <span class="muted">Selected: <b id="adminSeatsLabel">None</b></span>
+                        </div>
+                        <div class="tiny muted" id="adminChooseSeatsHelp">Select a play to enable seat picking.</div>
+                    </div>
+
+                    <div class="actions">
+                        <button class="btn primary" type="submit" id="adminCreateTicketBtn" disabled>Create ticket(s)</button>
+                    </div>
+                </form>
+
+                <!-- tickets pager -->
+                <div class="pager top" id="ticketsPager">
+                    <button type="button" class="pager-btn ajax" data-target="tickets" data-dir="-1">← Prev</button>
+
+                    <div class="pager-mid">
+                        Page
+                        <input class="page-input" type="number" min="1"
+                               th:value="${ticketPage + 1}"
+                               data-target="tickets" />
+                        <span class="page-total">/ <span th:text="${ticketTotalPages}">1</span></span>
+                    </div>
+
+                    <button type="button" class="pager-btn ajax" data-target="tickets" data-dir="1">Next →</button>
+                </div>
+
+                <!-- tickets table content -->
+                <div id="ticketsContent" th:fragment="ticketsContent">
+                    <div class="table-wrap">
+                        <table class="table">
+                            <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Play</th>
+                                <th>Start</th>
+                                <th>Seat</th>
+                                <th>Customer</th>
+                                <th>Status</th>
+                                <th>Discount</th>
+                                <th>Action</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="t : ${ticketsPage}"
+                                th:classappend="${t.status != null and (t.status == 'CANCELED' or t.status == 'CANCELLED') ? 'ticket-row canceled' : 'ticket-row'}">
+                                <td th:text="${t.IDticket}">1</td>
+                                <td th:text="${t.playTitle}">Hamlet</td>
+                                <td th:text="${t.playStart}">2026...</td>
+                                <td th:text="${t.seatNumber}">10</td>
+                                <td th:text="${t.customerEmail}">mail</td>
+                                <td>
+                                    <span class="badge"
+                                          th:classappend="${t.status == 'PAID' ? 'badge--ok' : 'badge--bad'}"
+                                          th:text="${t.status}">PAID</span>
+                                </td>
+                                <td th:text="${t.discount}">0</td>
+                                <td>
+                                    <form th:action="@{/admin/tickets/cancel}" method="post"
+                                          data-confirm="true"
+                                          data-confirm-title="Cancel ticket"
+                                          data-confirm-message="Are you sure you want to cancel this ticket? This action can’t be undone."
+                                          data-confirm-variant="danger">
+                                        <input type="hidden" name="ticketId" th:value="${t.IDticket}">
+                                        <button class="cancel-btn" type="submit"
+                                                th:disabled="${t.status == 'CANCELED' or t.status == 'CANCELLED'}">
+                                            Cancel
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <input type="hidden" id="ticketPageValue" th:value="${ticketPage}">
+                    <input type="hidden" id="ticketTotalValue" th:value="${ticketTotalPages}">
+                </div>
+
+            </div>
+        </details>
+
+        <!-- halls panel -->
+        <details class="panel">
+            <summary class="panel-summary">
+                <span>Halls (delete)</span>
+                <span class="chip" th:text="${'Page ' + (hallPage + 1) + ' / ' + hallTotalPages}">Page</span>
+            </summary>
+
+            <div class="panel-body">
+
+                <div class="pager top" id="hallsPager">
+                    <button type="button" class="pager-btn ajax" data-target="halls" data-dir="-1">← Prev</button>
+
+                    <div class="pager-mid">
+                        Page
+                        <input class="page-input" type="number" min="1"
+                               th:value="${hallPage + 1}"
+                               data-target="halls" />
+                        <span class="page-total">/ <span th:text="${hallTotalPages}">1</span></span>
+                    </div>
+
+                    <button type="button" class="pager-btn ajax" data-target="halls" data-dir="1">Next →</button>
+                </div>
+
+                <div id="hallsContent" th:fragment="hallsContent">
+                    <div class="table-wrap">
+                        <table class="table">
+                            <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Capacity</th>
+                                <th>Rows</th>
+                                <th>Columns</th>
+                                <th>Action</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="h : ${hallsPage}">
+                                <td th:text="${h.IDhall}">1</td>
+                                <td th:text="${h.capacity}">120</td>
+                                <td th:text="${h.rows}">10</td>
+                                <td th:text="${h.cols}">12</td>
+                                <td>
+                                    <form th:action="@{/admin/halls/delete}" method="post"
+                                          data-confirm="true"
+                                          data-confirm-title="Delete hall"
+                                          data-confirm-message="Delete this hall? This will also delete its seats, plays and tickets."
+                                          data-confirm-variant="danger">
+                                        <input type="hidden" name="hallId" th:value="${h.IDhall}">
+                                        <button class="btn danger small" type="submit">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <input type="hidden" id="hallPageValue" th:value="${hallPage}">
+                    <input type="hidden" id="hallTotalValue" th:value="${hallTotalPages}">
+                </div>
+
+            </div>
+        </details>
+
+        <!-- plays panel -->
+        <details class="panel">
+            <summary class="panel-summary">
+                <span>Plays (cancel / delete)</span>
+                <span class="chip" th:text="${'Page ' + (playPage + 1) + ' / ' + playTotalPages}">Page</span>
+            </summary>
+
+            <div class="panel-body">
+
+                <div class="pager top" id="playsPager">
+                    <button type="button" class="pager-btn ajax" data-target="plays" data-dir="-1">← Prev</button>
+
+                    <div class="pager-mid">
+                        Page
+                        <input class="page-input" type="number" min="1"
+                               th:value="${playPage + 1}"
+                               data-target="plays" />
+                        <span class="page-total">/ <span th:text="${playTotalPages}">1</span></span>
+                    </div>
+
+                    <button type="button" class="pager-btn ajax" data-target="plays" data-dir="1">Next →</button>
+                </div>
+
+                <div id="playsContent" th:fragment="playsContent">
+                    <div class="table-wrap">
+                        <table class="table">
+                            <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Hall</th>
+                                <th>Title</th>
+                                <th>Start</th>
+                                <th>Duration</th>
+                                <th>Status</th>
+                                <th>Cancel</th>
+                                <th>Delete</th>
+                                <th>Finish</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="p : ${playsPage}">
+                                <td th:text="${p.IDplays}">1</td>
+                                <td th:text="${p.IDhall}">1</td>
+                                <td th:text="${p.title}">Hamlet</td>
+                                <td th:text="${p.start}">2026...</td>
+                                <td th:text="${p.durationMin}">120</td>
+                                <td th:text="${p.status}">SCHEDULED</td>
+
+                                <td>
+                                    <form th:action="@{/admin/plays/cancel}" method="post"
+                                          data-confirm="true"
+                                          data-confirm-title="Cancel play"
+                                          data-confirm-message="Cancel this play and ALL tickets?"
+                                          data-confirm-variant="danger">
+                                        <input type="hidden" name="playId" th:value="${p.IDplays}">
+                                        <button class="btn small"
+                                                type="submit"
+                                                th:disabled="${p.status != 'SCHEDULED'}">
+                                            Cancel
+                                        </button>
+                                    </form>
+                                </td>
+
+                                <td>
+                                    <form th:action="@{/admin/plays/delete}" method="post"
+                                          data-confirm="true"
+                                          data-confirm-title="Delete play"
+                                          data-confirm-message="Delete this play? This will delete actor assignments and tickets."
+                                          data-confirm-variant="danger">
+                                        <input type="hidden" name="playId" th:value="${p.IDplays}">
+                                        <button class="btn danger small" type="submit">Delete</button>
+                                    </form>
+                                </td>
+
+                                <td>
+                                    <form th:action="@{/admin/plays/finish}" method="post"
+                                          data-confirm="true"
+                                          data-confirm-title="Finish play"
+                                          data-confirm-message="Mark this play as FINISHED?"
+                                          data-confirm-variant="primary">
+                                        <input type="hidden" name="playId" th:value="${p.IDplays}">
+                                        <button class="btn success small"
+                                                type="submit"
+                                                th:disabled="${p.status != 'SCHEDULED'}">
+                                            Finish
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <input type="hidden" id="playPageValue" th:value="${playPage}">
+                    <input type="hidden" id="playTotalValue" th:value="${playTotalPages}">
+                </div>
+
+            </div>
+        </details>
+
+        <!-- customers panel -->
+        <details class="panel">
+            <summary class="panel-summary">
+                <span>Customers</span>
+                <span class="chip" th:text="${'Page ' + (customerPage + 1) + ' / ' + customerTotalPages}">Page</span>
+            </summary>
+
+            <div class="panel-body">
+
+                <div class="pager top" id="customersPager">
+                    <button type="button" class="pager-btn ajax" data-target="customers" data-dir="-1">← Prev</button>
+
+                    <div class="pager-mid">
+                        Page
+                        <input class="page-input" type="number" min="1"
+                               th:value="${customerPage + 1}"
+                               data-target="customers" />
+                        <span class="page-total">/ <span th:text="${customerTotalPages}">1</span></span>
+                    </div>
+
+                    <button type="button" class="pager-btn ajax" data-target="customers" data-dir="1">Next →</button>
+                </div>
+
+                <div id="customersContent" th:fragment="customersContent">
+                    <div class="table-wrap">
+                        <table class="table">
+                            <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Phone</th>
+                                <th>Created</th>
+                                <th>Loyalty</th>
+                                <th>Total tickets</th>
+                                <th>Action</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="c : ${customersPage}">
+                                <td th:text="${c.IDperson}">1</td>
+                                <td th:text="${c.fullName}">John Doe</td>
+                                <td th:text="${c.email}">a@b.com</td>
+                                <td th:text="${c.phone}">-</td>
+                                <td th:text="${c.createdAt}">2026...</td>
+                                <td th:text="${c.loyaltyPoints}">0</td>
+                                <td th:text="${c.totalTicketsBought}">0</td>
+                                <td>
+                                    <form th:action="@{/admin/customers/delete}" method="post"
+                                          data-confirm="true"
+                                          data-confirm-title="Delete customer"
+                                          data-confirm-message="Delete this customer and ALL their tickets?"
+                                          data-confirm-variant="danger">
+                                        <input type="hidden" name="personId" th:value="${c.IDperson}">
+                                        <button class="btn danger small" type="submit">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <input type="hidden" id="customerPageValue" th:value="${customerPage}">
+                    <input type="hidden" id="customerTotalValue" th:value="${customerTotalPages}">
+                </div>
+
+            </div>
+        </details>
+
+        <!-- actors panel -->
+        <details class="panel">
+            <summary class="panel-summary">
+                <span>Actors</span>
+                <span class="chip" th:text="${'Page ' + (actorPage + 1) + ' / ' + actorTotalPages}">Page</span>
+            </summary>
+
+            <div class="panel-body">
+
+                <div class="pager top" id="actorsPager">
+                    <button type="button" class="pager-btn ajax" data-target="actors" data-dir="-1">← Prev</button>
+
+                    <div class="pager-mid">
+                        Page
+                        <input class="page-input" type="number" min="1"
+                               th:value="${actorPage + 1}"
+                               data-target="actors" />
+                        <span class="page-total">/ <span th:text="${actorTotalPages}">1</span></span>
+                    </div>
+
+                    <button type="button" class="pager-btn ajax" data-target="actors" data-dir="1">Next →</button>
+                </div>
+
+                <div id="actorsContent" th:fragment="actorsContent">
+                    <div class="table-wrap">
+                        <table class="table">
+                            <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Phone</th>
+                                <th>Hire date</th>
+                                <th>Fee / performance</th>
+                                <th>Action</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="a : ${actorsPage}">
+                                <td th:text="${a.IDperson}">1</td>
+                                <td th:text="${a.fullName}">Actor Name</td>
+                                <td th:text="${a.email}">a@theatre.com</td>
+                                <td th:text="${a.phone}">-</td>
+                                <td th:text="${a.hireDate}">2026-01-01</td>
+                                <td th:text="${a.feePerPerformance}">0</td>
+                                <td>
+                                    <form th:action="@{/admin/actors/delete}" method="post"
+                                          data-confirm="true"
+                                          data-confirm-title="Delete actor"
+                                          data-confirm-message="Delete this actor and ALL their assignments?"
+                                          data-confirm-variant="danger">
+                                        <input type="hidden" name="personId" th:value="${a.IDperson}">
+                                        <button class="btn danger small" type="submit">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <input type="hidden" id="actorPageValue" th:value="${actorPage}">
+                    <input type="hidden" id="actorTotalValue" th:value="${actorTotalPages}">
+                </div>
+
+            </div>
+        </details>
+
+        <!-- admins panel -->
+        <details class="panel">
+            <summary class="panel-summary">
+                <span>Admins</span>
+                <span class="chip" th:text="${'Page ' + (adminPage + 1) + ' / ' + adminTotalPages}">Page</span>
+            </summary>
+
+            <div class="panel-body">
+
+                <div class="pager top" id="adminsPager">
+                    <button type="button" class="pager-btn ajax" data-target="admins" data-dir="-1">← Prev</button>
+
+                    <div class="pager-mid">
+                        Page
+                        <input class="page-input" type="number" min="1"
+                               th:value="${adminPage + 1}"
+                               data-target="admins" />
+                        <span class="page-total">/ <span th:text="${adminTotalPages}">1</span></span>
+                    </div>
+
+                    <button type="button" class="pager-btn ajax" data-target="admins" data-dir="1">Next →</button>
+                </div>
+
+                <div id="adminsContent" th:fragment="adminsContent">
+                    <div class="table-wrap">
+                        <table class="table">
+                            <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Phone</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="a : ${adminsPage}">
+                                <td th:text="${a.IDperson}">1</td>
+                                <td th:text="${a.fullName}">Admin Name</td>
+                                <td th:text="${a.email}">admin@admin.theatre.com</td>
+                                <td th:text="${a.phone}">-</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <input type="hidden" id="adminPageValue" th:value="${adminPage}">
+                    <input type="hidden" id="adminTotalValue" th:value="${adminTotalPages}">
+                </div>
+
+            </div>
+        </details>
+
+        <!-- statistics panel -->
+        <details class="panel">
+            <summary class="panel-summary">
+                <span>Statistics</span>
+                <span class="chip">Grouped</span>
+            </summary>
+
+            <div class="panel-body">
+                <div class="stats-card">
+                    <div class="stats-head">
+                        <div>
+                            <h3 class="stats-title">Top plays</h3>
+                            <p class="stats-sub">Grouped by title + duration. Bars show paid tickets.</p>
+                        </div>
+                    </div>
+
+                    <div class="stats-list">
+                        <div class="stats-row" th:each="s : ${stats}">
+                            <div class="stats-name"
+                                 th:text="${s.title + ' (' + s.durationMin + ' min)'}">
+                                Hamlet (160 min)
+                            </div>
+
+                            <div class="bar" aria-label="paid tickets bar">
+                                <div class="bar-fill"
+                                     th:style="${'width:' + ((s.paidTickets * 100.0) / statsMaxTickets) + '%'}"></div>
+                            </div>
+
+                            <div class="stats-right" th:text="${s.paidTickets}">9</div>
+                        </div>
+
+                        <div class="empty muted" th:if="${stats == null or #lists.isEmpty(stats)}">
+                            No stats yet.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stats-split">
+
+                    <!-- top 5 customers -->
+                    <div class="stats-card stats-card--mini">
+                        <div class="stats-head">
+                            <div>
+                                <h3 class="stats-title">Top 5 customers</h3>
+                                <p class="stats-sub">Ranked by PAID tickets.</p>
+                            </div>
+                        </div>
+
+                        <div class="stats-mini-list">
+                            <div class="stats-mini-row" th:each="c : ${topCustomers}">
+                                <div class="stats-mini-left">
+                                    <div class="stats-mini-name" th:text="${c.fullName}">John Doe</div>
+                                    <div class="stats-mini-sub" th:text="${c.email}">john@x.com</div>
+                                </div>
+                                <div class="stats-mini-right" th:text="${c.paidTickets}">12</div>
+                            </div>
+
+                            <div class="empty muted" th:if="${topCustomers == null or #lists.isEmpty(topCustomers)}">
+                                No customers yet.
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- top 5 actors -->
+                    <div class="stats-card stats-card--mini">
+                        <div class="stats-head">
+                            <div>
+                                <h3 class="stats-title">Top 5 actors</h3>
+                                <p class="stats-sub">Ranked by assigned performances.</p>
+                            </div>
+                        </div>
+
+                        <div class="stats-mini-list">
+                            <div class="stats-mini-row" th:each="a : ${topActors}">
+                                <div class="stats-mini-left">
+                                    <div class="stats-mini-name" th:text="${a.fullName}">Actor Name</div>
+                                    <div class="stats-mini-sub" th:text="${a.email}">actor@theatre.com</div>
+                                </div>
+                                <div class="stats-mini-right" th:text="${a.performancesCount}">7</div>
+                            </div>
+
+                            <div class="empty muted" th:if="${topActors == null or #lists.isEmpty(topActors)}">
+                                No actors yet.
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </details>
+
+    </div>
+</main>
+
+<!-- confirm modal for delete cancel -->
+<div class="modal-overlay" id="confirmOverlay" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+        <div class="modal-top">
+            <div class="modal-headings">
+                <h3 class="modal-title" id="confirmTitle">Confirm</h3>
+                <p class="modal-message" id="confirmMessage">Are you sure?</p>
+            </div>
+        </div>
+
+        <div class="modal-actions">
+            <button type="button" class="btn ghost" id="confirmCancelBtn">Cancel</button>
+            <button type="button" class="btn danger" id="confirmOkBtn">Yes, continue</button>
+        </div>
+    </div>
+</div>
+
+<!-- seat picker modal -->
+<div class="modal-overlay" id="adminSeatModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="adminSeatModalTitle">
+        <div class="modal-head">
+            <div>
+                <h2 class="modal-title" id="adminSeatModalTitle">Choose seats</h2>
+                <p class="modal-sub">Click free seats to select multiple. Then press “Confirm”.</p>
+            </div>
+            <button class="modal-close" type="button" id="adminSeatModalClose" aria-label="Close">✕</button>
+        </div>
+
+        <div class="stage">STAGE</div>
+
+        <div id="adminSeatsGridWrap">
+            <div class="empty muted">Select a play first.</div>
+        </div>
+
+        <div class="modal-foot">
+            <div class="modal-selected">
+                Selected: <span id="adminModalSelectedCount">0</span>
+            </div>
+
+            <div class="modal-buttons">
+                <button type="button" class="secondary-btn" id="adminSeatClearBtn">Clear</button>
+                <button type="button" class="primary-btn" id="adminSeatConfirmBtn">Confirm</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // profile dropdown
+    const avatarBtn = document.getElementById('avatarBtn');
+    const profileMenu = document.getElementById('profileMenu');
+    if (avatarBtn && profileMenu) {
+        avatarBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const open = profileMenu.classList.toggle('open');
+            avatarBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.profile')) {
+                profileMenu.classList.remove('open');
+                avatarBtn?.setAttribute('aria-expanded', 'false');
+            }
+        });
+    }
+
+    // paging state for each section
+    const state = {
+        tickets:    { page: Number(document.body.dataset.ticketPage || 0),    total: Number(document.body.dataset.ticketTotal || 1),    endpoint: '/admin/fragment/tickets',    contentId: 'ticketsContent',    pagerId: 'ticketsPager' },
+        halls:      { page: Number(document.body.dataset.hallPage || 0),      total: Number(document.body.dataset.hallTotal || 1),      endpoint: '/admin/fragment/halls',      contentId: 'hallsContent',      pagerId: 'hallsPager' },
+        plays:      { page: Number(document.body.dataset.playPage || 0),      total: Number(document.body.dataset.playTotal || 1),      endpoint: '/admin/fragment/plays',      contentId: 'playsContent',      pagerId: 'playsPager' },
+        customers:  { page: Number(document.body.dataset.customerPage || 0),  total: Number(document.body.dataset.customerTotal || 1),  endpoint: '/admin/fragment/customers',  contentId: 'customersContent',  pagerId: 'customersPager' },
+        actors:     { page: Number(document.body.dataset.actorPage || 0),     total: Number(document.body.dataset.actorTotal || 1),     endpoint: '/admin/fragment/actors',     contentId: 'actorsContent',     pagerId: 'actorsPager' },
+        admins:     { page: Number(document.body.dataset.adminPage || 0),     total: Number(document.body.dataset.adminTotal || 1),     endpoint: '/admin/fragment/admins',     contentId: 'adminsContent',     pagerId: 'adminsPager' },
+    };
+
+    function clamp(v, min, max){ return Math.max(min, Math.min(max, v)); }
+
+    function updateUrl() {
+        const url = new URL(window.location.href);
+        url.searchParams.set('ticketPage', String(state.tickets.page));
+        url.searchParams.set('hallPage', String(state.halls.page));
+        url.searchParams.set('playPage', String(state.plays.page));
+        url.searchParams.set('customerPage', String(state.customers.page));
+        url.searchParams.set('actorPage', String(state.actors.page));
+        url.searchParams.set('adminPage', String(state.admins.page));
+        window.history.replaceState({}, '', url.toString());
+    }
+
+    function syncPagerUI(target){
+        const cfg = state[target];
+        const pager = document.getElementById(cfg.pagerId);
+        if (!pager) return;
+
+        const input = pager.querySelector('input.page-input');
+        const totalEl = pager.querySelector('.page-total span') || pager.querySelector('.page-total');
+        const prevBtn = pager.querySelector('button[data-dir="-1"]');
+        const nextBtn = pager.querySelector('button[data-dir="1"]');
+
+        if (input) input.value = String(cfg.page + 1);
+        if (totalEl) totalEl.textContent = String(cfg.total);
+
+        if (prevBtn) prevBtn.disabled = (cfg.page <= 0);
+        if (nextBtn) nextBtn.disabled = (cfg.page >= cfg.total - 1);
+    }
+
+    async function loadSection(target, page) {
+        const cfg = state[target];
+        if (!cfg) return;
+
+        page = Number(page);
+        if (Number.isNaN(page)) return;
+
+        cfg.page = clamp(page, 0, Math.max(0, cfg.total - 1));
+        updateUrl();
+        syncPagerUI(target);
+
+        const url = new URL(cfg.endpoint, window.location.origin);
+        url.searchParams.set('page', String(cfg.page));
+
+        const res = await fetch(url.toString(), { headers: { 'X-Requested-With': 'fetch' }});
+        if (!res.ok) return;
+
+        const html = await res.text();
+        const content = document.getElementById(cfg.contentId);
+        if (!content) return;
+
+        content.outerHTML = html;
+
+        const pageId =
+            target === 'tickets'   ? 'ticketPageValue' :
+                target === 'halls'     ? 'hallPageValue' :
+                    target === 'plays'     ? 'playPageValue' :
+                        target === 'customers' ? 'customerPageValue' :
+                            target === 'actors'    ? 'actorPageValue' :
+                                'adminPageValue';
+
+        const totalId =
+            target === 'tickets'   ? 'ticketTotalValue' :
+                target === 'halls'     ? 'hallTotalValue' :
+                    target === 'plays'     ? 'playTotalValue' :
+                        target === 'customers' ? 'customerTotalValue' :
+                            target === 'actors'    ? 'actorTotalValue' :
+                                'adminTotalValue';
+
+        const pageVal = document.getElementById(pageId);
+        const totalVal = document.getElementById(totalId);
+
+        if (pageVal) cfg.page = Number(pageVal.value || 0);
+        if (totalVal) cfg.total = Number(totalVal.value || 1);
+
+        syncPagerUI(target);
+    }
+
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('button.pager-btn.ajax');
+        if (!btn) return;
+
+        const target = btn.dataset.target;
+        const dir = Number(btn.dataset.dir || 0);
+        if (!state[target]) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        loadSection(target, state[target].page + dir);
+    });
+
+    function handlePageInput(el){
+        const target = el.dataset.target;
+        if (!state[target]) return;
+
+        let p = Number(el.value);
+        if (Number.isNaN(p)) return;
+
+        p = clamp(p, 1, Math.max(1, state[target].total));
+        loadSection(target, p - 1);
+    }
+
+    document.addEventListener('keydown', (e) => {
+        const input = e.target.closest('input.page-input');
+        if (!input) return;
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            e.stopPropagation();
+            handlePageInput(input);
+        }
+    });
+
+    document.addEventListener('blur', (e) => {
+        const input = e.target.closest('input.page-input');
+        if (!input) return;
+        handlePageInput(input);
+    }, true);
+
+    Object.keys(state).forEach(syncPagerUI);
+
+    // auto capacity for hall
+    (function () {
+        const rowsEl = document.getElementById("rows");
+        const colsEl = document.getElementById("cols");
+        const capEl  = document.getElementById("capacity");
+        if (!rowsEl || !colsEl || !capEl) return;
+
+        function updateCapacity() {
+            const r = parseInt(rowsEl.value || "0", 10);
+            const c = parseInt(colsEl.value || "0", 10);
+            const cap = (Number.isFinite(r) && Number.isFinite(c)) ? (r * c) : 0;
+            capEl.value = (cap > 0 ? cap : "");
+        }
+
+        rowsEl.addEventListener("input", updateCapacity);
+        colsEl.addEventListener("input", updateCapacity);
+        updateCapacity();
+    })();
+
+    // assign actors selection
+    const trigger = document.getElementById('actorTrigger');
+    const panel = document.getElementById('actorPanel');
+    const pills = document.getElementById('actorPills');
+    const search = document.getElementById('actorSearch');
+    const triggerText = document.getElementById('actorTriggerText');
+    const actorList = document.getElementById('actorList');
+
+    function syncActorPills() {
+        if (!actorList || !pills || !triggerText) return;
+        const checked = [...actorList.querySelectorAll('input[type="checkbox"]:checked')];
+        pills.innerHTML = '';
+        if (checked.length === 0) {
+            triggerText.textContent = 'Select actors…';
+            return;
+        }
+        triggerText.textContent = checked.length + ' selected';
+        checked.forEach(ch => {
+            const label = ch.closest('label');
+            const text = label ? label.innerText.trim() : ch.value;
+            const pill = document.createElement('span');
+            pill.className = 'pill';
+            pill.textContent = text.split(' — ')[0];
+            const x = document.createElement('button');
+            x.type = 'button';
+            x.className = 'pill-x';
+            x.textContent = '×';
+            x.addEventListener('click', () => {
+                ch.checked = false;
+                syncActorPills();
+            });
+            pill.appendChild(x);
+            pills.appendChild(pill);
+        });
+    }
+
+    if (trigger && panel) {
+        trigger.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            panel.classList.toggle('open');
+        });
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('#actorMulti')) panel.classList.remove('open');
+        });
+    }
+
+    if (actorList) actorList.addEventListener('change', syncActorPills);
+
+    if (search && actorList) {
+        search.addEventListener('input', () => {
+            const q = search.value.toLowerCase().trim();
+            actorList.querySelectorAll('.multi-item').forEach(item => {
+                const text = item.innerText.toLowerCase();
+                item.style.display = text.includes(q) ? '' : 'none';
+            });
+        });
+    }
+
+    syncActorPills();
+
+    // create account dynamic fields
+    const accType = document.getElementById('accType');
+    const customerEmailField = document.getElementById('customerEmailField');
+    const autoEmailPreview = document.getElementById('autoEmailPreview');
+    const autoEmailText = document.getElementById('autoEmailText');
+    const fn = document.getElementById('fn');
+    const ln = document.getElementById('ln');
+    const hireDateField = document.getElementById('hireDateField');
+    const feeField = document.getElementById('feeField');
+    const custEmail = document.getElementById('custEmail');
+    const hireDate = document.getElementById('hireDate');
+    const fee = document.getElementById('fee');
+
+    function slug(s){
+        return (s||'')
+            .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+            .replace(/[^a-zA-Z]/g,'')
+            .toLowerCase();
+    }
+
+    function updateAccountFormUI(){
+        const t = accType.value;
+
+        if (custEmail) custEmail.required = false;
+        if (hireDate) hireDate.required = false;
+        if (fee) fee.required = false;
+
+        customerEmailField.style.display = 'none';
+        autoEmailPreview.style.display = 'none';
+        hireDateField.style.display = 'none';
+        feeField.style.display = 'none';
+
+        if (t === 'CUSTOMER') {
+            customerEmailField.style.display = '';
+            if (custEmail) custEmail.required = true;
+        }
+        if (t === 'ACTOR') {
+            autoEmailPreview.style.display = '';
+            hireDateField.style.display = '';
+            feeField.style.display = '';
+            if (hireDate) hireDate.required = true;
+            if (fee) fee.required = true;
+        }
+        if (t === 'ADMIN') {
+            autoEmailPreview.style.display = '';
+        }
+
+        updateAutoEmailPreview();
+    }
+
+    function updateAutoEmailPreview(){
+        const t = accType.value;
+        const first = slug(fn.value);
+        const last = slug(ln.value);
+        if (!autoEmailText) return;
+
+        if (t === 'ACTOR') {
+            autoEmailText.value = (first && last) ? `${first}.${last}@theatre.com` : 'firstname.lastname@theatre.com';
+        } else if (t === 'ADMIN') {
+            autoEmailText.value = (first && last) ? `${first}.${last}@admin.theatre.com` : 'firstname.lastname@admin.theatre.com';
+        } else {
+            autoEmailText.value = '';
+        }
+    }
+
+    if (accType) accType.addEventListener('change', updateAccountFormUI);
+    if (fn) fn.addEventListener('input', updateAutoEmailPreview);
+    if (ln) ln.addEventListener('input', updateAutoEmailPreview);
+    updateAccountFormUI();
+
+    // confirm modal for forms
+    const confirmOverlay = document.getElementById('confirmOverlay');
+    const confirmTitleEl = document.getElementById('confirmTitle');
+    const confirmMessageEl = document.getElementById('confirmMessage');
+    const confirmOkBtn = document.getElementById('confirmOkBtn');
+    const confirmCancelBtn = document.getElementById('confirmCancelBtn');
+
+    let pendingForm = null;
+    let lastFocus = null;
+
+    function openConfirmModal({ title, message, variant }) {
+        if (!confirmOverlay) return;
+
+        lastFocus = document.activeElement;
+
+        confirmTitleEl.textContent = title || 'Confirm';
+        confirmMessageEl.textContent = message || 'Are you sure?';
+
+        confirmOkBtn.classList.remove('danger', 'primary');
+        if ((variant || '').toLowerCase() === 'primary') confirmOkBtn.classList.add('primary');
+        else confirmOkBtn.classList.add('danger');
+
+        confirmOverlay.classList.add('open');
+        confirmOverlay.setAttribute('aria-hidden', 'false');
+
+        setTimeout(() => confirmCancelBtn.focus(), 0);
+        document.body.classList.add('no-scroll');
+    }
+
+    function closeConfirmModal() {
+        if (!confirmOverlay) return;
+
+        confirmOverlay.classList.remove('open');
+        confirmOverlay.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('no-scroll');
+
+        pendingForm = null;
+
+        if (lastFocus && typeof lastFocus.focus === 'function') {
+            setTimeout(() => lastFocus.focus(), 0);
+        }
+    }
+
+    confirmOverlay?.addEventListener('click', (e) => {
+        if (e.target === confirmOverlay) closeConfirmModal();
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (!confirmOverlay?.classList.contains('open')) return;
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            closeConfirmModal();
+        }
+        if (e.key === 'Tab') {
+            const focusables = [confirmCancelBtn, confirmOkBtn].filter(Boolean);
+            if (focusables.length === 0) return;
+
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+
+            if (e.shiftKey && document.activeElement === first) {
+                e.preventDefault();
+                last.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+                e.preventDefault();
+                first.focus();
+            }
+        }
+    });
+
+    confirmCancelBtn?.addEventListener('click', closeConfirmModal);
+
+    confirmOkBtn?.addEventListener('click', () => {
+        if (!pendingForm) return;
+        pendingForm.dataset.confirmBypassed = 'true';
+        pendingForm.submit();
+        closeConfirmModal();
+    });
+
+    document.addEventListener('submit', (e) => {
+        const form = e.target;
+        if (!(form instanceof HTMLFormElement)) return;
+
+        if (form.dataset.confirmBypassed === 'true') {
+            form.dataset.confirmBypassed = '';
+            return;
+        }
+
+        if (form.dataset.confirm !== 'true') return;
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        pendingForm = form;
+
+        openConfirmModal({
+            title: form.dataset.confirmTitle || 'Confirm action',
+            message: form.dataset.confirmMessage || 'Are you sure you want to continue?',
+            variant: form.dataset.confirmVariant || 'danger'
+        });
+    }, true);
+
+    // enable seats after play selection and show hall capacity
+    (function(){
+        const playSelect = document.getElementById('adminPlaySelect');
+        const chooseBtn = document.getElementById('adminChooseSeatsBtn');
+        const help = document.getElementById('adminChooseSeatsHelp');
+
+        const capText = document.getElementById('adminHallCapText');
+        const capHint = document.getElementById('adminHallCapHint');
+
+        const seatIdsInput = document.getElementById('adminSeatIdsInput');
+        const seatsLabel = document.getElementById('adminSeatsLabel');
+        const submitBtn = document.getElementById('adminCreateTicketBtn');
+
+        if (!playSelect || !chooseBtn) return;
+
+        function setChooseEnabled(enabled){
+            chooseBtn.disabled = !enabled;
+            chooseBtn.setAttribute('aria-disabled', enabled ? 'false' : 'true');
+            if (help) help.textContent = enabled ? 'Pick seats for the selected play.' : 'Select a play to enable seat picking.';
+        }
+
+        function resetTicketsSelectionUI(){
+            if (seatIdsInput) seatIdsInput.value = '';
+            if (seatsLabel) seatsLabel.textContent = 'None';
+            if (submitBtn) submitBtn.disabled = true;
+        }
+
+        async function refreshPlayInfo(playId){
+            if (!capText) return;
+
+            capText.textContent = '...';
+            if (capHint) capHint.textContent = '';
+
+            try{
+                const url = new URL('/admin/play-info', window.location.origin);
+                url.searchParams.set('playId', String(playId));
+
+                const res = await fetch(url.toString(), { headers: { 'X-Requested-With': 'fetch' }});
+                if (!res.ok){
+                    capText.textContent = '—';
+                    if (capHint) capHint.textContent = ' (failed to load)';
+                    return;
+                }
+
+                const data = await res.json();
+                if (!data || data.ok !== true){
+                    capText.textContent = '—';
+                    if (capHint) capHint.textContent = data?.error ? (' (' + data.error + ')') : '';
+                    return;
+                }
+
+                capText.textContent = String(data.capacity);
+            }catch(err){
+                capText.textContent = '—';
+                if (capHint) capHint.textContent = ' (failed to load)';
+            }
+        }
+
+        setChooseEnabled(false);
+        if (capText) capText.textContent = '—';
+
+        playSelect.addEventListener('change', async () => {
+            const playId = playSelect.value;
+
+            resetTicketsSelectionUI();
+
+            if (!playId){
+                setChooseEnabled(false);
+                if (capText) capText.textContent = '—';
+                if (capHint) capHint.textContent = '';
+                return;
+            }
+
+            setChooseEnabled(true);
+            await refreshPlayInfo(playId);
+        });
+    })();
+
+    // seat picker modal logic
+    (() => {
+        const playSelect = document.getElementById('adminPlaySelect');
+        const openBtn = document.getElementById('adminChooseSeatsBtn');
+
+        const modal = document.getElementById('adminSeatModal');
+        const closeBtn = document.getElementById('adminSeatModalClose');
+        const gridWrap = document.getElementById('adminSeatsGridWrap');
+
+        const clearBtn = document.getElementById('adminSeatClearBtn');
+        const confirmBtn = document.getElementById('adminSeatConfirmBtn');
+
+        const seatIdsInput = document.getElementById('adminSeatIdsInput');
+        const seatsLabel = document.getElementById('adminSeatsLabel');
+        const countEl = document.getElementById('adminModalSelectedCount');
+        const submitBtn = document.getElementById('adminCreateTicketBtn');
+
+        if (!playSelect || !openBtn || !modal || !closeBtn || !gridWrap) return;
+
+        const selected = new Set();
+        const selectedNums = new Map();
+
+        function openModal(){
+            modal.classList.add('open');
+            modal.setAttribute('aria-hidden', 'false');
+            document.body.classList.add('no-scroll');
+        }
+        function closeModal(){
+            modal.classList.remove('open');
+            modal.setAttribute('aria-hidden', 'true');
+            document.body.classList.remove('no-scroll');
+        }
+
+        function updateCount(){
+            if (countEl) countEl.textContent = String(selected.size);
+        }
+
+        function clearSelection(){
+            selected.clear();
+            selectedNums.clear();
+            if (seatIdsInput) seatIdsInput.value = '';
+            if (seatsLabel) seatsLabel.textContent = 'None';
+            if (submitBtn) submitBtn.disabled = true;
+            updateCount();
+            gridWrap.querySelectorAll('.seat-btn.selected').forEach(b => b.classList.remove('selected'));
+        }
+
+        function isFreeSeat(btn){
+            const freeAttr = String(btn.dataset.free || btn.getAttribute('data-free') || '')
+                .trim()
+                .toLowerCase();
+
+            const free = (freeAttr === '1' || freeAttr === 'true');
+
+            if (btn.classList.contains('taken')) return false;
+            if (btn.disabled || btn.getAttribute('aria-disabled') === 'true') return false;
+
+            return free;
+        }
+
+        async function loadSeatsForPlay(playId){
+            gridWrap.innerHTML = '<div class="empty muted">Loading...</div>';
+            updateCount();
+
+            const url = new URL('/admin/seats', window.location.origin);
+            url.searchParams.set('playId', playId);
+
+            const res = await fetch(url.toString(), { headers: { 'X-Requested-With': 'fetch' }});
+            if (!res.ok){
+                gridWrap.innerHTML = '<div class="empty muted">Could not load seats.</div>';
+                return;
+            }
+
+            gridWrap.innerHTML = await res.text();
+            gridWrap.querySelectorAll('.seat-btn.taken').forEach(b => { try { b.disabled = true; } catch(_){} });
+        }
+
+        gridWrap.addEventListener('click', (e) => {
+            const btn = e.target.closest('.seat-btn');
+            if (!btn) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            if (!isFreeSeat(btn)) return;
+
+            const seatId = String(btn.dataset.seatId || btn.getAttribute('data-seat-id') || '');
+            if (!seatId) return;
+
+            const seatNumber = String(btn.dataset.seatNumber || btn.getAttribute('data-seat-number') || btn.textContent.trim());
+
+            if (selected.has(seatId)) {
+                selected.delete(seatId);
+                selectedNums.delete(seatId);
+                btn.classList.remove('selected');
+            } else {
+                selected.add(seatId);
+                selectedNums.set(seatId, seatNumber);
+                btn.classList.add('selected');
+            }
+
+            updateCount();
+        });
+
+        openBtn.addEventListener('click', async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const playId = playSelect.value;
+            if (!playId) return;
+
+            clearSelection();
+            await loadSeatsForPlay(playId);
+            openModal();
+        });
+
+        closeBtn.addEventListener('click', (e) => { e.preventDefault(); closeModal(); });
+        modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+        clearBtn?.addEventListener('click', (e) => { e.preventDefault(); clearSelection(); });
+
+        confirmBtn?.addEventListener('click', (e) => {
+            e.preventDefault();
+
+            if (selected.size === 0) {
+                clearSelection();
+                closeModal();
+                return;
+            }
+
+            const ids = Array.from(selected);
+            if (seatIdsInput) seatIdsInput.value = ids.join(',');
+
+            const nums = Array.from(selectedNums.values())
+                .map(n => parseInt(n, 10))
+                .filter(n => !Number.isNaN(n))
+                .sort((a,b) => a-b);
+
+            if (seatsLabel) seatsLabel.textContent = nums.length ? nums.join(', ') : (ids.length + ' seats');
+            if (submitBtn) submitBtn.disabled = false;
+
+            closeModal();
+        });
+
+        playSelect.addEventListener('change', () => {
+            clearSelection();
+            gridWrap.innerHTML = '<div class="empty muted">Select a play first.</div>';
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
+        });
+
+        updateCount();
+    })();
+</script>
+
+</body>
+</html>

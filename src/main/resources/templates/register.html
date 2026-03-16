@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Register</title>
+
+    <link rel="stylesheet"
+          th:href="@{/css/auth.css(v=${#dates.createNow().time})}"
+          href="/css/auth.css?v=1">
+</head>
+
+<body>
+<header class="topbar">
+    <div class="topbar-inner">
+        <a class="logo" th:href="@{/}" href="/">Theatre</a>
+    </div>
+</header>
+
+<main class="container">
+    <section class="hero">
+        <h1 class="hero-title">Register</h1>
+        <p class="hero-subtitle">Create a customer account to buy tickets.</p>
+    </section>
+
+    <section class="auth-wrap">
+        <form class="auth-card" method="post" th:action="@{/register}" action="/register">
+
+            <!-- error box for backend errors -->
+            <div class="error" th:if="${errors != null and !#lists.isEmpty(errors)}">
+                <div class="error-title">Please fix the following:</div>
+                <ul class="error-list">
+                    <li th:each="e : ${errors}" th:text="${e}">Error</li>
+                </ul>
+            </div>
+
+            <!-- user info fields -->
+            <label class="field">
+                <span class="field-label">First name</span>
+                <input class="field-input"
+                       type="text"
+                       name="firstName"
+                       th:value="${firstName}"
+                       placeholder="John"
+                       autocomplete="given-name"
+                       required>
+                <span class="hint">Letters only. First letter should be Capital (example: John).</span>
+            </label>
+
+            <label class="field">
+                <span class="field-label">Last name</span>
+                <input class="field-input"
+                       type="text"
+                       name="lastName"
+                       th:value="${lastName}"
+                       placeholder="Doe"
+                       autocomplete="family-name"
+                       required>
+                <span class="hint">Letters only. First letter should be Capital (example: Doe).</span>
+            </label>
+
+            <label class="field">
+                <span class="field-label">Email</span>
+                <input class="field-input"
+                       type="email"
+                       name="email"
+                       th:value="${email}"
+                       placeholder="john.doe@email.com"
+                       autocomplete="email"
+                       required>
+                <span class="hint">Format: something@something.domain</span>
+            </label>
+
+            <!-- phone input -->
+            <label class="field">
+                <span class="field-label">Phone</span>
+                <input class="field-input"
+                       type="text"
+                       name="phone"
+                       id="phone"
+                       th:value="${phone}"
+                       placeholder="+40-___-___-___"
+                       inputmode="numeric"
+                       autocomplete="tel">
+                <span class="hint">Format: <b>+40-700-999-999</b></span>
+            </label>
+
+            <!-- password fields -->
+            <label class="field">
+                <span class="field-label">Password</span>
+                <input class="field-input"
+                       type="password"
+                       name="password"
+                       placeholder="••••••••"
+                       autocomplete="new-password"
+                       required>
+                <span class="hint">
+                    Must have: 8+ chars, 1 uppercase, 1 number, 1 special character.
+                </span>
+            </label>
+
+            <label class="field">
+                <span class="field-label">Confirm password</span>
+                <input class="field-input"
+                       type="password"
+                       name="confirmPassword"
+                       placeholder="••••••••"
+                       autocomplete="new-password"
+                       required>
+            </label>
+
+            <div class="auth-actions">
+                <button class="btn-primary" type="submit">Create account</button>
+                <a class="btn-secondary" th:href="@{/login}" href="/login">Cancel</a>
+            </div>
+
+        </form>
+    </section>
+</main>
+
+<script>
+    // phone formatter
+    (function () {
+        const input = document.getElementById("phone");
+        if (!input) return;
+
+        const PREFIX = "+40-";
+
+        if (!input.value || !input.value.startsWith(PREFIX)) {
+            input.value = PREFIX;
+        }
+
+        input.addEventListener("input", () => {
+
+            let digits = input.value.replace(/\D/g, "");
+
+            if (digits.startsWith("40")) {
+                digits = digits.slice(2);
+            }
+
+            digits = digits.slice(0, 9);
+
+            let formatted = PREFIX;
+
+            if (digits.length > 0) formatted += digits.slice(0, 3);
+            if (digits.length > 3) formatted += "-" + digits.slice(3, 6);
+            if (digits.length > 6) formatted += "-" + digits.slice(6, 9);
+
+            input.value = formatted;
+        });
+
+        input.addEventListener("keydown", (e) => {
+            if (
+                input.selectionStart <= PREFIX.length &&
+                (e.key === "Backspace" || e.key === "Delete")
+            ) {
+                e.preventDefault();
+            }
+        });
+    })();
+</script>
+
+</body>
+</html>

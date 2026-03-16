@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<div th:fragment="adminSeatsGrid">
+
+    <div id="adminSeatsGrid"
+         class="seats-grid"
+         th:style="${'grid-template-columns: repeat(' + hallCols + ', 1fr);'}">
+
+        <button
+                th:each="s : ${seats}"
+                type="button"
+                class="seat-btn"
+                th:classappend="${(s.free == 1) ? 'free' : 'taken'}"
+                th:disabled="${s.free != 1}"
+                th:attr="
+        data-seat-id=${s.seatId},
+        data-seat-number=${s.seatNumber},
+        data-free=${s.free}
+      "
+                th:text="${s.seatNumber}">
+            1
+        </button>
+
+    </div>
+
+
+</div>
+
+</body>
+</html>

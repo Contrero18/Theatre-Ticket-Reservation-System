@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Login</title>
+
+    <link rel="stylesheet"
+          th:href="@{/css/auth.css(v=${#dates.createNow().time})}"
+          href="/css/auth.css?v=1">
+</head>
+
+<body>
+<header class="topbar">
+    <div class="topbar-inner">
+        <!-- navbar -->
+        <a class="logo" th:href="@{/}" href="/">Theatre</a>
+    </div>
+</header>
+
+<main class="container">
+    <!-- page header -->
+    <section class="hero">
+        <h1 class="hero-title">Login</h1>
+        <p class="hero-subtitle">Sign in with your email and password.</p>
+    </section>
+
+    <!-- login form -->
+    <section class="auth-wrap">
+        <form class="auth-card" method="post" th:action="@{/login}" action="/login">
+            <label class="field">
+                <span class="field-label">Email</span>
+                <input class="field-input" type="email" name="email" placeholder="you@example.com" required>
+            </label>
+
+            <label class="field">
+                <span class="field-label">Password</span>
+                <input class="field-input" type="password" name="password" placeholder="••••••••" required>
+            </label>
+
+            <!-- form actions -->
+            <div class="auth-actions">
+                <button class="btn-primary" type="submit">Login</button>
+                <a class="btn-secondary" th:href="@{/register}" href="/register">Register as Customer</a>
+            </div>
+
+            <p class="error" th:if="${error}" th:text="${error}"></p>
+            <p class="info" th:if="${info}" th:text="${info}"></p>
+        </form>
+    </section>
+</main>
+</body>
+</html>

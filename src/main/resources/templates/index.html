@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Theatre</title>
+
+    <link rel="stylesheet" th:href="@{/css/style.css(v=${#dates.createNow().time})}" href="/css/style.css?v=1">
+</head>
+
+<body class="page" th:attr="data-logged-in=${loggedIn}">
+
+<!-- Navbar -->
+<header class="topbar">
+    <div class="topbar-inner">
+        <a class="logo" th:href="@{/}" href="/">Theatre</a>
+
+        <!-- Dropdown menu -->
+        <div class="top-actions">
+            <a class="btn-link" th:if="${!loggedIn}" th:href="@{/login}" href="/login">Login</a>
+
+            <div class="profile" th:if="${loggedIn}">
+                <button type="button" class="avatar-btn" id="avatarBtn" aria-label="Profile menu">
+                    <span class="avatar-circle" th:text="${#strings.substring(accountName,0,1)}">A</span>
+                </button>
+
+                <div class="profile-menu" id="profileMenu">
+                    <p class="pm-name" th:text="${accountName}">Ana Pop</p>
+                    <p class="pm-role" th:text="${accountType}">CUSTOMER</p>
+
+                    <a class="pm-link" th:href="@{/my-tickets}" href="/my-tickets">Tickets</a>
+
+                    <div class="pm-divider"></div>
+
+                    <form method="post" th:action="@{/logout}" action="/logout">
+                        <button class="pm-btn" type="submit">Logout</button>
+                    </form>
+
+                    <form method="post"
+                          th:if="${accountType != 'ADMIN'}"
+                          th:action="@{/account/delete}"
+                          action="/account/delete"
+                          onsubmit="return confirmDeleteAccount();">
+                        <button class="pm-btn pm-btn--danger" type="submit">Delete account</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</header>
+
+<main class="container">
+    <!-- page header -->
+    <section class="hero">
+        <div class="hero-bar">
+            <div>
+                <h1 class="hero-title">Upcoming plays</h1>
+                <p class="hero-subtitle">Pick a play to continue.</p>
+            </div>
+
+            <!-- favorites button -->
+            <button type="button" class="fav-open-btn" id="openFavoritesBtn">Favorites</button>
+        </div>
+    </section>
+
+    <div class="empty" th:if="${plays == null or #lists.isEmpty(plays)}">
+        No plays in the database yet.
+    </div>
+
+    <!-- plays grid -->
+    <section class="grid" th:if="${plays != null and !#lists.isEmpty(plays)}">
+        <article class="card play-card"
+                 th:each="p : ${plays}"
+                 th:attr="data-play-id=${p.IDplays}">
+            <div class="card-head">
+                <h2 class="card-title" th:text="${p.title}">Hamlet</h2>
+
+                <div class="card-actions" onclick="event.stopPropagation()">
+                    <form method="post"
+                          th:action="@{/favorites/toggle}"
+                          action="/favorites/toggle"
+                          class="heart-form"
+                          onsubmit="event.stopPropagation()">
+                        <input type="hidden" name="playId" th:value="${p.IDplays}">
+                        <button type="submit"
+                                class="heart-btn"
+                                th:classappend="${favoritePlayIds != null and favoritePlayIds.contains(p.IDplays)} ? ' is-fav' : ''"
+                                th:text="${favoritePlayIds != null and favoritePlayIds.contains(p.IDplays)} ? '♥' : '♡'"
+                                aria-label="Toggle favorite"
+                                title="Favorite">♡</button>
+                    </form>
+
+                    <span class="badge"
+                          th:classappend="${p.status != null} ? ' badge--' + ${#strings.toLowerCase(p.status)} : ''"
+                          th:text="${p.status}">SCHEDULED</span>
+                </div>
+            </div>
+
+            <div class="card-body">
+                <div class="meta">
+                    <div class="meta-row">
+                        <span class="meta-label">Start</span>
+                        <span class="meta-value" th:text="${p.start}">2026-02-05 19:00:00</span>
+                    </div>
+
+                    <div class="meta-row">
+                        <span class="meta-label">Duration</span>
+                        <span class="meta-value"><span th:text="${p.durationMin}">160</span> min</span>
+                    </div>
+
+                    <div class="meta-row">
+                        <span class="meta-label">Hall</span>
+                        <span class="meta-value" th:text="${p.IDhall}">1</span>
+                    </div>
+
+                    <div class="meta-row" th:if="${p.ageRating != null}">
+                        <span class="meta-label">Age</span>
+                        <span class="meta-value" th:text="${p.ageRating}">16+</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-foot">
+                <span class="hint">Click to continue</span>
+                <span class="arrow">→</span>
+            </div>
+        </article>
+    </section>
+</main>
+
+<!-- favorites modal -->
+<div class="modal-overlay" id="favModal" aria-hidden="true">
+    <div class="modal modal--sm" role="dialog" aria-modal="true" aria-labelledby="favTitle">
+        <div class="modal-head">
+            <div>
+                <h2 class="modal-title" id="favTitle">Favorite plays</h2>
+                <p class="modal-sub">Saved for this session.</p>
+            </div>
+            <button class="modal-close" type="button" id="closeFavBtn" aria-label="Close">✕</button>
+        </div>
+
+        <div class="modal-body" id="favBody">
+            <div class="empty">Loading…</div>
+        </div>
+
+        <div class="modal-foot">
+            <button type="button" class="secondary-btn" id="closeFavBtn2">Close</button>
+        </div>
+    </div>
+</div>
+
+<script th:inline="javascript">
+    // login gate for tickets page
+    const loggedIn = /*[[${loggedIn}]]*/ false;
+
+    document.querySelectorAll(".play-card").forEach(card => {
+        card.addEventListener("click", () => {
+            const playId = card.getAttribute("data-play-id");
+            if (!loggedIn) {
+                window.location.href = "/login";
+            } else {
+                window.location.href = `/tickets?playId=${encodeURIComponent(playId)}`;
+            }
+        });
+    });
+
+    //profile dropdown logic
+    const avatarBtn = document.getElementById("avatarBtn");
+    const profileMenu = document.getElementById("profileMenu");
+
+    if (avatarBtn && profileMenu) {
+        avatarBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            profileMenu.classList.toggle("open");
+        });
+
+        document.addEventListener("click", () => {
+            profileMenu.classList.remove("open");
+        });
+    }
+
+    // cconfirm delete account
+    function confirmDeleteAccount() {
+        return confirm("Are you sure you want to delete your account?");
+    }
+
+    // favorites modal open/close and fetch fragment
+    document.addEventListener("DOMContentLoaded", () => {
+        const modal = document.getElementById("favModal");
+        const openBtn = document.getElementById("openFavoritesBtn");
+        const closeBtn = document.getElementById("closeFavBtn");
+        const closeBtn2 = document.getElementById("closeFavBtn2");
+        const body = document.getElementById("favBody");
+
+        function openFav() {
+            modal.classList.add("open");
+            modal.setAttribute("aria-hidden", "false");
+
+            fetch("/favorites/fragment")
+                .then(r => r.text())
+                .then(html => { body.innerHTML = html; })
+                .catch(() => { body.innerHTML = '<div class="empty">Failed to load favorites.</div>'; });
+        }
+
+        function closeFav() {
+            modal.classList.remove("open");
+            modal.setAttribute("aria-hidden", "true");
+        }
+
+        openBtn?.addEventListener("click", openFav);
+        closeBtn?.addEventListener("click", closeFav);
+        closeBtn2?.addEventListener("click", closeFav);
+
+        modal?.addEventListener("click", (e) => { if (e.target === modal) closeFav(); });
+        document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeFav(); });
+    });
+</script>
+</body>
+</html>
